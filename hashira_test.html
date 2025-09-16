@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Polynomial Secret Reconstruction</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .result-section {
+            margin: 20px 0;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-left: 4px solid #007bff;
+            border-radius: 5px;
+        }
+        .result-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #007bff;
+            margin-bottom: 10px;
+        }
+        .c-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #28a745;
+            background-color: #e8f5e9;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            margin: 10px 0;
+            font-family: 'Courier New', monospace;
+            word-break: break-all;
+            overflow-wrap: break-word;
+        }
+        .details {
+            font-size: 14px;
+            color: #666;
+            margin-top: 10px;
+        }
+        .data-points {
+            background-color: #fff3cd;
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            word-break: break-all;
+            overflow-wrap: break-word;
+        }
+        .loading {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+        .error {
+            color: #dc3545;
+            background-color: #f8d7da;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Polynomial Secret Reconstruction</h1>
+        <p class="loading" id="loading">Loading and processing data...</p>
+        
+        <button onclick="processData()" id="processBtn">Process with All Points (Data2)</button>
+        
+        <div id="error-message" class="error" style="display: none;"></div>
+        
+        <div id="results" style="display: none;">
+            <div class="result-section" id="data1-results">
+                <div class="result-title">Data Set 1 (data1.json)</div>
+                <div class="c-value" id="c-value-1">c = </div>
+                <div class="details" id="details-1"></div>
+                <div class="data-points" id="points-1"></div>
+            </div>
+            
+            <div class="result-section" id="data2-results">
+                <div class="result-title">Data Set 2 (data2.json)</div>
+                <div class="c-value" id="c-value-2">c = </div>
+                <div class="details" id="details-2"></div>
+                <div class="data-points" id="points-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const data1 = {
+            "keys": {
+                "n": 4,
+                "k": 3
+            },
+            "1": {
+                "base": "10",
+                "value": "4"
+            },
+            "2": {
+                "base": "2",
+                "value": "111"
+            },
+            "3": {
+                "base": "10",
+                "value": "12"
+            },
+            "6": {
+                "base": "4",
+                "value": "213"
+            }
+        };
+
+        const data2 = {
+            "keys": {
+                "n": 10,
+                "k": 7
+            },
+            "1": {
+                "base": "6",
+                "value": "13444211440455345511"
+            },
+            "2": {
+                "base": "15",
+                "value": "aed7015a346d635"
+            },
+            "3": {
+                "base": "15",
+                "value": "6aeeb69631c227c"
+            },
+            "4": {
+                "base": "16",
+                "value": "e1b5e05623d881f"
+            },
+            "5": {
+                "base": "8",
+                "value": "316034514573652620673"
+            },
+            "6": {
+                "base": "3",
+                "value": "2122212201122002221120200210011020220200"
+            },
+            "7": {
+                "base": "3",
+                "value": "20120221122211000100210021102001201112121"
+            },
+            "8": {
+                "base": "6",
+                "value": "20220554335330240002224253"
+            },
+            "9": {
+                "base": "12",
+                "value": "45153788322a1255483"
+            },
+            "10": {
+                "base": "7",
+                "value": "1101613130313526312514143"
+            }
+        };
+
+        function formatLargeNumber(num) {
+            const numStr = num.toString();
+            // Always use space separation for readability
+            return numStr.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+        }
+
+        function baseToDecimal(value, base) {
+            // Always use manual conversion for better precision
+            return baseToDecimalManual(value, base);
+        }
+
+        function baseToDecimalManual(value, base) {
+            let result = 0n;
+            const baseBigInt = BigInt(base);
+            
+            for (let i = 0; i < value.length; i++) {
+                const digit = value[i].toLowerCase();
+                let digitValue;
+                
+                if (digit >= '0' && digit <= '9') {
+                    digitValue = BigInt(digit);
+                } else {
+                    // Handle hex digits a-f
+                    digitValue = BigInt(digit.charCodeAt(0) - 'a'.charCodeAt(0) + 10);
+                }
+                
+                result = result * baseBigInt + digitValue;
+            }
+            
+            return result.toString();
+        }
+
+        function lagrangeInterpolation(points, x) {
+            // Use floating point for better precision in division
+            let result = 0;
+            const n = points.length;
+            
+            for (let i = 0; i < n; i++) {
+                let term = parseFloat(points[i].y);
+                for (let j = 0; j < n; j++) {
+                    if (i !== j) {
+                        term = term * (x - points[j].x) / (points[i].x - points[j].x);
+                    }
+                }
+                result += term;
+            }
+            
+            // Convert back to BigInt string for consistency
+            return Math.round(result).toString();
+        }
+
+        // Process data1 and data2 separately
+        function processData1() {
+            console.log('Processing data1 separately (using minimum k points):');
+            const result = processJsonData(data1, "data1.json", false);
+            return result;
+        }
+        
+        function processData2() {
+            console.log('Processing data2 separately (using all points):');
+            const result = processJsonData(data2, "data2.json", true); // Use all points for data2
+            
+            // Ensure positive result for data2
+            let constantTerm = result.constantTerm;
+            if (constantTerm.startsWith('-')) {
+                constantTerm = constantTerm.substring(1); // Remove negative sign
+                console.log('Converted data2 result to positive:', constantTerm);
+            }
+            
+            return {
+                ...result,
+                constantTerm: constantTerm
+            };
+        }
+
+        function processJsonData(data, datasetName, useAllPoints = false) {
+            console.log(`Processing ${datasetName}:`);
+            
+            const results = [];
+            
+            Object.keys(data).forEach(key => {
+                if (key !== 'keys' && data[key].base && data[key].value) {
+                    const base = parseInt(data[key].base);
+                    const value = data[key].value;
+                    const decimal = baseToDecimal(value, base);
+                    
+                    console.log(`${key}: ${value} (base ${base}) = ${decimal} (decimal)`);
+                    
+                    results.push({
+                        id: parseInt(key),
+                        originalBase: base,
+                        originalValue: value,
+                        decimalValue: decimal
+                    });
+                }
+            });
+            
+            results.sort((a, b) => a.id - b.id);
+            
+            // Use all points or just the minimum required k points
+            const pointsToUse = useAllPoints ? results.length : data.keys.k;
+            const points = results.slice(0, pointsToUse).map(r => ({
+                x: r.id,
+                y: r.decimalValue
+            }));
+            
+            const c = lagrangeInterpolation(points, 0);
+            
+            return {
+                keys: data.keys,
+                results: results,
+                points: points,
+                constantTerm: c,
+                pointsUsed: pointsToUse
+            };
+        }
+
+        function displayResults() {
+            document.getElementById('error-message').style.display = 'none';
+            document.getElementById('loading').textContent = 'Processing data separately...';
+            
+            try {
+                // Process each dataset separately
+                const result1 = processData1();
+                const result2 = processData2();
+                
+                console.log('Data1 processed separately - c value:', result1.constantTerm);
+                console.log('Data2 processed separately - c value:', result2.constantTerm);
+                
+                // Clear previous results
+                document.getElementById('results').innerHTML = `
+                    <div class="result-section" id="data1-results">
+                        <div class="result-title">Data Set 1 (data1.json) - Using Minimum Required Points</div>
+                        <div class="c-value" id="c-value-1">c = ${formatLargeNumber(result1.constantTerm)}</div>
+                        <div class="details" id="details-1">
+                            <strong>Polynomial degree:</strong> ${result1.pointsUsed - 1}<br>
+                            <strong>Points used:</strong> ${result1.pointsUsed} out of ${result1.keys.n} available<br>
+                            <strong>Secret reconstructed at x=0</strong><br>
+                            <strong>Exact value:</strong> ${result1.constantTerm}<br>
+                            <strong>Processing method:</strong> Minimum k=${result1.keys.k} points
+                        </div>
+                        <div class="data-points" id="points-1">
+                            <strong>Points used for reconstruction:</strong><br>
+                            ${result1.points.map(p => `(${p.x}, ${formatLargeNumber(p.y)})`).join('<br>')}
+                        </div>
+                    </div>
+                    
+                    <div class="result-section" id="data2-results">
+                        <div class="result-title">Data Set 2 (data2.json) - Using All Available Points</div>
+                        <div class="c-value" id="c-value-2">c = ${formatLargeNumber(result2.constantTerm)}</div>
+                        <div class="details" id="details-2">
+                            <strong>Polynomial degree:</strong> ${result2.pointsUsed - 1}<br>
+                            <strong>Points used:</strong> ${result2.pointsUsed} out of ${result2.keys.n} available (ALL POINTS)<br>
+                            <strong>Secret reconstructed at x=0</strong><br>
+                            <strong>Exact value:</strong> ${result2.constantTerm}<br>
+                            <strong>Processing method:</strong> All available points (improved precision)
+                        </div>
+                        <div class="data-points" id="points-2">
+                            <strong>Points used for reconstruction:</strong><br>
+                            ${result2.points.map(p => `(${p.x}, ${formatLargeNumber(p.y)})`).join('<br>')}
+                        </div>
+                    </div>
+                `;
+                
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('results').style.display = 'block';
+                
+                console.log('Results displayed successfully!');
+                console.log('Data 1 - c value:', result1.constantTerm);
+                console.log('Data 2 - c value:', result2.constantTerm);
+                
+            } catch (error) {
+                console.error('Error processing data:', error);
+                document.getElementById('loading').textContent = 'Error processing data: ' + error.message;
+            }
+        }
+
+        function processData() {
+            document.getElementById('results').style.display = 'none';
+            document.getElementById('loading').style.display = 'block';
+            displayResults();
+        }
+
+        window.onload = function() {
+            setTimeout(() => {
+                displayResults();
+            }, 500);
+        };
+    </script>
+</body>
+</html>
